@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8">
+  <title>
+    <%= title %>
+  </title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="/images/sp.png" type="image/sp.png">
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-gray-100 antialiased">
+  <div class="flex h-screen overflow-hidden">
+
+    <!-- SIDEBAR -->
+    <%- include('../partials/sidebarAdmin') %>
+
+      <!-- MAIN -->
+      <div class="flex-1 flex flex-col overflow-hidden">
+        <!-- Header -->
+        <%- include('../partials/headerAdmin') %>
+
+          <main class="flex-1 overflow-auto bg-gray-50 flex flex-col">
+
+            <div class="p-4 sm:p-6 lg:p-8 pb-24">
+              <div class="max-w-6xl mx-auto space-y-6">
+
+                <%- include('../partials/judulPenggunaKantor', { halaman: 'kantor', activePeriode, tombolId: 'btnTambahKantor', tombolLabel: 'Tambah Kantor' }) %>
+
+                <!-- Tabel (pola sama dengan Kelola Pengguna) -->
+                <div class="bg-gray-100/50">
+                  <div
+                    class="hidden md:grid grid-cols-12 gap-4 bg-red-600 text-white font-semibold py-3 px-4 rounded-t-lg text-left">
+                    <div class="col-span-2">Tim</div>
+                    <div class="col-span-2">Jumlah Kantor</div>
+                    <div class="col-span-6">Daftar Kantor</div>
+                    <div class="col-span-2 text-right">Aksi</div>
+                  </div>
+
+                  <div class="space-y-4 md:space-y-2 mt-2">
+                    <% if (!dataTim.length) { %>
+                      <div class="bg-white p-6 text-center text-gray-500 rounded-lg">
+                        <%= activePeriode ? 'Belum ada tim penilai di periode ini. Tambahkan dulu di Kelola Pengguna.' : 'Aktifkan periode penilaian terlebih dahulu di Kelola Periode.' %>
+                      </div>
+                    <% } %>
+                    <% dataTim.forEach((tim) => { %>
+                      <div
+                        class="bg-white md:bg-gray-100/50 p-4 rounded-xl md:rounded-none shadow-sm md:shadow-none border border-gray-200 md:border-0 md:border-b md:border-gray-200/50 grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-4 items-start">
+                        <div class="font-bold text-gray-700 md:col-span-2 flex justify-between">
+                          <span class="md:hidden text-xs text-gray-400 uppercase tracking-wider">Tim</span>
+                          <span><%= tim.nama %></span>
+                        </div>
+                        <div class="text-gray-600 text-sm md:col-span-2 flex justify-between">
+                          <span class="md:hidden text-xs text-gray-400 uppercase font-bold tracking-wider">Jumlah Kantor</span>
+                          <span><%= tim.jumlah %> kantor</span>
+                        </div>
+                        <div class="md:col-span-8 text-sm text-gray-600 min-w-0">
+                          <div class="md:hidden text-xs text-gray-400 uppercase font-bold tracking-wider mb-1">Kantor</div>
+                          <% if (!tim.kantor.length) { %>
+                            <span class="text-gray-500">Belum ada kantor ditugaskan.</span>
+                          <% } else { %>
+                            <ol class="space-y-2">
+                              <% tim.kantor.forEach((k, i) => { %>
+                                <li class="flex items-start justify-between gap-4">
+                                  <span class="min-w-0 break-words"><%= i + 1 %>. <%= k.nama %></span>
+                                  <% if (k.terkunci) { %>
+                                    <span class="flex-shrink-0 text-gray-500" title="Kantor yang sudah memiliki penilaian di periode ini tidak bisa dinonaktifkan">Sudah dinilai</span>
+                                  <% } else { %>
+                                    <button type="button" class="btn-nonaktif flex-shrink-0 font-medium text-red-600 hover:text-red-800 transition-colors"
+                                      data-id="<%= k.id %>" data-nama="<%= k.nama %>">Nonaktifkan</button>
+                                  <% } %>
+                                </li>
+                              <% }) %>
+                            </ol>
+                          <% } %>
+                        </div>
+                      </div>
+                    <% }) %>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+          </main>
+
+          <!-- FOOTER -->
+          <div>
+            <%- include('../partials/footer') %>
+          </div>
+
+          <!-- MODAL TAMBAH (panel kanan, sama dengan Tambah Pengguna) -->
+          <div id="modalTambahKantor" class="fixed inset-0 z-50 hidden">
+            <div class="absolute inset-0 bg-black/40" data-tutup></div>
+
+            <div class="absolute right-0 top-0 h-full w-full max-w-md bg-white shadow-2xl flex flex-col">
+              <div class="bg-white px-6 py-5 flex items-center justify-between border-b border-gray-100 relative">
+                <div>
+                  <div class="text-xl font-bold text-black">Tambah Kantor</div>
+                  <div class="text-sm text-gray-500">Tugaskan kantor ke tim penilai</div>
+                </div>
+                <button type="button" class="text-gray-400 hover:text-gray-600 text-2xl font-bold absolute top-4 right-6"
+                  aria-label="Tutup" data-tutup>✕</button>
+              </div>
+
+              <form class="p-6 space-y-4 overflow-y-auto flex-1">
+                <div>
+                  <label for="tambahTim" class="block text-sm font-bold text-black mb-1">Pilih Tim</label>
+                  <div class="relative">
+                    <select name="timNama" id="tambahTim" required
+                      class="w-full rounded-xl border-2 border-red-600 bg-white px-4 py-2.5 outline-none appearance-none text-gray-700">
+                      <% if (!dataTim.length) { %>
+                        <option value="" disabled selected>Belum ada tim di periode aktif</option>
+                      <% } %>
+                      <% dataTim.forEach((tim) => { %>
+                        <option value="<%= tim.nama %>"><%= tim.nama %></option>
+                      <% }) %>
+                    </select>
+                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-gray-700">
+                      <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20">
+                        <path
+                          d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" />
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <label for="tambahNama" class="block text-sm font-bold text-black mb-1">Nama Kantor</label>
+                  <input type="text" name="namaKantor" id="tambahNama" required placeholder="Contoh: KANTOR CABANG X"
+                    class="w-full rounded-xl border-2 border-red-600 px-4 py-2.5 outline-none text-gray-700 placeholder-gray-400">
+                </div>
+
+                <div class="pt-4 flex items-center justify-end gap-3">
+                  <button type="button" data-tutup
+                    class="px-8 py-2.5 rounded-xl bg-gray-300 text-gray-800 font-bold hover:bg-gray-400 shadow-sm text-sm">Batal</button>
+                  <button type="submit"
+                    class="px-8 py-2.5 rounded-xl bg-red-600 text-white font-bold hover:bg-red-700 shadow-lg shadow-red-700/30 text-sm">Tambah</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+          <script>
+            const modalTambah = document.getElementById('modalTambahKantor');
+
+            const formTambah = modalTambah.querySelector('form');
+            // Gunakan selector by name agar lebih robust
+            const selectTim = formTambah.querySelector('select[name="timNama"]');
+            const inputNama = formTambah.querySelector('input[name="namaKantor"]');
+
+            // ==============================
+            // BUKA & TUTUP MODAL TAMBAH
+            // ==============================
+            const tutupModal = () => modalTambah.classList.add('hidden');
+            document.getElementById('btnTambahKantor').onclick = () => {
+              modalTambah.classList.remove('hidden');
+              inputNama.focus();
+            };
+            modalTambah.querySelectorAll('[data-tutup]').forEach((el) => (el.onclick = tutupModal));
+            document.addEventListener('keydown', (e) => { if (e.key === 'Escape') tutupModal(); });
+
+            // ==============================
+            // TAMBAH KANTOR (AJAX)
+            // ==============================
+            formTambah.onsubmit = async (e) => {
+              e.preventDefault();
+
+              const timDipilih = selectTim.value;
+              const namaKantorValue = inputNama.value.trim();
+              if (!namaKantorValue) return;
+
+              // Send to Backend
+              try {
+                const res = await fetch('/kelolaKantor/tambah', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ timNama: timDipilih, namaKantor: namaKantorValue })
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                  location.reload();
+                } else {
+                  Swal.fire({ icon: 'error', title: 'Gagal', text: data.message || 'Gagal menambah kantor.', confirmButtonColor: '#dc2626' });
+                }
+              } catch (err) {
+                console.error(err);
+                alert('Terjadi kesalahan koneksi.');
+              }
+            };
+
+            // ==============================
+            // NONAKTIFKAN (data master tidak pernah dihapus)
+            // ==============================
+            document.querySelectorAll('.btn-nonaktif').forEach(btn => {
+              btn.onclick = async () => {
+                const { id, nama } = btn.dataset;
+                const konfirmasi = await Swal.fire({
+                  title: 'Nonaktifkan Kantor?',
+                  text: `${nama} akan dilepas dari tim pada periode ini. Data dan riwayatnya tetap tersimpan, dan kantor bisa dipakai lagi lewat Tambah Kantor dengan nama yang sama.`,
+                  icon: 'warning',
+                  showCancelButton: true,
+                  confirmButtonText: 'Ya, Nonaktifkan',
+                  cancelButtonText: 'Batal',
+                  confirmButtonColor: '#dc2626'
+                });
+                if (!konfirmasi.isConfirmed) return;
+
+                try {
+                  const res = await fetch('/kelolaKantor/nonaktifkan', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ kantorId: id })
+                  });
+                  const data = await res.json();
+                  if (data.success) return location.reload();
+                  Swal.fire({ title: 'Gagal', text: data.message, icon: 'error', confirmButtonColor: '#dc2626' });
+                } catch (err) {
+                  console.error(err);
+                  Swal.fire({ title: 'Gagal', text: 'Gagal menghubungi server.', icon: 'error', confirmButtonColor: '#dc2626' });
+                }
+              };
+            });
+
+          </script>
+</body>
+
+</html>

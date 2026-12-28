@@ -1,0 +1,338 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum PeranPengguna {
+  SUPERADMINTPM
+  ADMIN
+  TIMPENILAI
+}
+
+enum StatusPenilaian {
+  DRAFT
+  SUBMIT
+  APPROVED
+  REJECTED // ditolak / approval dibatalkan, menunggu revisi tim
+}
+
+enum AksiApproval {
+  DIAJUKAN
+  DIAJUKAN_ULANG
+  DISETUJUI
+  DITOLAK
+  APPROVAL_DIBATALKAN
+}
+
+enum TimKode {
+  TIM1
+  TIM2
+  TIM3
+  TIM4
+  TIM5
+  TIM6
+  TIM7
+  TIM8
+  TIM9
+  TIM10
+}
+
+enum KategoriPenilaian {
+  P1
+  P2
+  P3
+  P4
+  P5
+}
+
+// Baris dengan peran TIMPENILAI mewakili TIM (wadah penugasan kantor), bukan akun login.
+// Kredensial login tim penilai ada di masing-masing AnggotaTim.
+model Pengguna {
+  // PK pakai username
+  username      String @id @db.VarChar(191)
+  kataSandiHash String @db.VarChar(191)
+
+  peran   PeranPengguna
+  timKode TimKode? // HAPUS @unique di sini, ganti jadi composite di bawah
+
+  statusAktif Boolean  @default(true)
+  dibuatPada  DateTime @default(now())
+  diubahPada  DateTime @updatedAt
+  dihapusPada DateTime?
+
+  // RELASI BARU: Tim terikat periode
+  periodeId Int?
+  periode   PeriodePenilaian? @relation("PenggunaPeriode", fields: [periodeId], references: [id], onDelete: Restrict)
+
+  // anggota tim (maks 5, ketua = urutan 1)
+  anggotaTim AnggotaTim[]
+
+  // relasi transaksi
+  penugasanKantor PenugasanKantorAkun[]
+  penilaian       Penilaian[]
+  riwayatApproval RiwayatApproval[]
+
+  konfigurasiBobotDibuat KonfigurasiBobot[] @relation("KonfigurasiDibuatOleh")
+  periodeDibuat          PeriodePenilaian[] @relation("PeriodeDibuatOleh")
+
+  // KONSTRAIN BARU:
+  // TimKode hanya unik DALAM SATU PERIODE.
+  // Jadi TIM1 bisa ada di Periode A, dan ada lagi di Periode B (akun berbeda).
+  @@unique([timKode, periodeId])
+
+  @@index([peran])
+  @@index([statusAktif])
+  @@map("pengguna")
+}
+
+model AnggotaTim {
+  id           Int    @id @default(autoincrement())
+  akunUsername String @db.VarChar(191)
+  urutan       Int
+  nama         String @db.VarChar(191)
+  statusAktif  Boolean @default(true)
+
+  // Kredensial login milik anggota ini (null = belum dibuatkan akun)
+  username      String? @db.VarChar(191)
+  kataSandiHash String? @db.VarChar(191)
+  // Salinan Pengguna.periodeId, supaya username unik di dalam satu periode
+  // (orang yang sama boleh memakai username yang sama di periode berikutnya)
+  periodeId     Int?
+
+  akun Pengguna @relation(fields: [akunUsername], references: [username], onDelete: Cascade)
+
+  // INI YANG KURANG:
+  penilaian Penilaian[] @relation("AnggotaPenilai")
+
+  @@unique([akunUsername, urutan])
+  @@unique([periodeId, username])
+  @@index([username])
+  @@index([akunUsername])
+  @@map("anggota_tim")
+}
+
+model PeriodePenilaian {
+  id       Int @id @default(autoincrement())
+  tahun    Int
+  semester Int // 1 atau 2
+
+  namaPeriode String @db.VarChar(100) // mis: "2026 Semester 1"
+  statusAktif Boolean @default(true)
+
+  // Terisi = periode selesai, terkunci permanen sebagai arsip
+  diarsipkanPada         DateTime?
+  diarsipkanOlehUsername String?   @db.VarChar(191)
+
+  dibuatOlehUsername String?
+  dibuatPada         DateTime @default(now())
+  diubahPada         DateTime @updatedAt
+
+  dibuatOleh Pengguna? @relation("PeriodeDibuatOleh", fields: [dibuatOlehUsername], references: [username])
+
+  penugasanKantor  PenugasanKantorAkun[]
+  konfigurasiBobot KonfigurasiBobot[]
+  penilaian        Penilaian[]
+  riwayatApproval  RiwayatApproval[]
+
+  // mencegah periode ganda
+  @@unique([tahun, semester])
+  @@index([statusAktif])
+  @@map("periode_penilaian")
+
+  // Relasi balik ke pengguna (tim penilai yg terdaftar di periode ini)
+  pengguna Pengguna[] @relation("PenggunaPeriode")
+}
+
+model Kantor {
+  id   Int    @id @default(autoincrement())
+  nama String @db.VarChar(191)
+
+  statusAktif Boolean  @default(true)
+  dibuatPada  DateTime @default(now())
+  diubahPada  DateTime @updatedAt
+  dihapusPada DateTime?
+
+  penugasanKantor PenugasanKantorAkun[]
+  penilaian       Penilaian[]
+  riwayatApproval RiwayatApproval[]
+
+  @@index([nama])
+  @@map("kantor")
+}
+
+model PenugasanKantorAkun {
+  id        Int @id @default(autoincrement())
+  periodeId Int
+  kantorId  Int
+
+  // akun tim penilai yang ditugaskan
+  akunUsername String @db.VarChar(191)
+
+  statusAktif    Boolean   @default(true)
+  tanggalMulai   DateTime?
+  tanggalSelesai DateTime?
+
+  dibuatPada  DateTime  @default(now())
+  diubahPada  DateTime  @updatedAt
+  dihapusPada DateTime?
+
+  periode PeriodePenilaian @relation(fields: [periodeId], references: [id], onDelete: Restrict)
+  kantor  Kantor           @relation(fields: [kantorId], references: [id], onDelete: Restrict)
+  akun    Pengguna         @relation(fields: [akunUsername], references: [username], onDelete: Restrict)
+
+  // default asumsi: 1 kantor hanya ditugaskan ke 1 akun pada 1 periode
+  @@unique([periodeId, kantorId])
+  @@index([akunUsername])
+  @@index([periodeId])
+  @@map("penugasan_kantor_akun")
+}
+
+model KonfigurasiBobot {
+  id        Int    @id @default(autoincrement())
+  periodeId Int
+
+  nama        String  @db.VarChar(191)
+  statusAktif Boolean @default(true)
+
+  dibuatOlehUsername String?
+  dibuatPada         DateTime @default(now())
+  diubahPada         DateTime @updatedAt
+
+  periode   PeriodePenilaian @relation(fields: [periodeId], references: [id], onDelete: Restrict)
+  dibuatOleh Pengguna?       @relation("KonfigurasiDibuatOleh", fields: [dibuatOlehUsername], references: [username])
+
+  bobotKriteria BobotKriteria[]
+  penilaian     Penilaian[]
+
+  @@index([periodeId])
+  @@index([statusAktif])
+  @@map("konfigurasi_bobot")
+}
+
+model BobotKriteria {
+  id            Int @id @default(autoincrement())
+  konfigurasiId Int
+
+  kategori     KategoriPenilaian
+  kunciKriteria String @db.VarChar(50) // contoh: "P1-1", "P2-3" (samakan dengan frontend)
+  bobot        Decimal @db.Decimal(10, 2)
+
+  dibuatPada DateTime @default(now())
+  diubahPada DateTime @updatedAt
+
+  konfigurasi KonfigurasiBobot @relation(fields: [konfigurasiId], references: [id], onDelete: Cascade)
+
+  @@unique([konfigurasiId, kategori, kunciKriteria])
+  @@index([konfigurasiId])
+  @@map("bobot_kriteria")
+}
+
+model Penilaian {
+  id        Int @id @default(autoincrement())
+  periodeId Int
+  kantorId  Int
+
+  // akun tim yang login
+  akunUsername String @db.VarChar(191)
+
+  // siapa anggota yang dipilih saat menilai
+  anggotaId Int?
+
+  konfigurasiBobotId Int?
+
+  tanggalMulaiInput DateTime        @default(now())
+  tanggalSubmit     DateTime?
+  status            StatusPenilaian @default(DRAFT)
+
+  catatanRekomendasi String? @db.Text
+  nilaiTotal         Decimal? @db.Decimal(6, 2)
+
+  dibuatPada  DateTime  @default(now())
+  diubahPada  DateTime  @updatedAt
+  dihapusPada DateTime?
+
+  periode PeriodePenilaian @relation(fields: [periodeId], references: [id], onDelete: Restrict)
+  kantor  Kantor           @relation(fields: [kantorId], references: [id], onDelete: Restrict)
+  akun    Pengguna         @relation(fields: [akunUsername], references: [username], onDelete: Restrict)
+  anggota AnggotaTim?      @relation("AnggotaPenilai", fields: [anggotaId], references: [id], onDelete: Restrict)
+
+  konfigurasiBobot KonfigurasiBobot? @relation(fields: [konfigurasiBobotId], references: [id], onDelete: SetNull)
+
+  detail DetailPenilaian[]
+
+  // mencegah 1 anggota menilai kantor yang sama di periode yang sama lebih dari sekali
+  @@unique([periodeId, kantorId, akunUsername, anggotaId])
+  @@index([akunUsername])
+  @@index([periodeId, kantorId])
+  @@index([status])
+  @@map("penilaian")
+}
+
+// Jejak alur: diajukan -> ditolak -> diajukan ulang -> disetujui
+model RiwayatApproval {
+  id           Int    @id @default(autoincrement())
+  periodeId    Int
+  kantorId     Int
+  akunUsername String @db.VarChar(191)
+
+  aksi     AksiApproval
+  catatan  String?      @db.Text // alasan penolakan / pembatalan
+  olehNama String       @db.VarChar(191)
+
+  dibuatPada DateTime @default(now())
+
+  periode PeriodePenilaian @relation(fields: [periodeId], references: [id], onDelete: Restrict)
+  kantor  Kantor           @relation(fields: [kantorId], references: [id], onDelete: Restrict)
+  akun    Pengguna         @relation(fields: [akunUsername], references: [username], onDelete: Restrict)
+
+  @@index([periodeId, kantorId])
+  @@map("riwayat_approval")
+}
+
+model DetailPenilaian {
+  id         Int @id @default(autoincrement())
+  penilaianId Int
+
+  kategori      KategoriPenilaian
+  kunciKriteria String @db.VarChar(50)
+
+  nilai   Decimal @db.Decimal(6, 2)
+  catatan String? @db.Text
+  namaAnggota String? @db.VarChar(191) // Menyimpan nama anggota yang mengisi
+
+  // snapshot bobot saat input (biar laporan stabil meski bobot berubah)
+  bobotSaatDinilai Decimal @db.Decimal(10, 2)
+
+  dibuatPada DateTime @default(now())
+  diubahPada DateTime @updatedAt
+
+  penilaian Penilaian @relation(fields: [penilaianId], references: [id], onDelete: Cascade)
+
+  foto FotoDetailPenilaian[]
+
+  @@unique([penilaianId, kategori, kunciKriteria])
+  @@index([penilaianId])
+  @@map("detail_penilaian")
+}
+
+model FotoDetailPenilaian {
+  id       Int @id @default(autoincrement())
+  detailId Int
+
+  urlFile    String  @db.VarChar(500)
+  namaFile   String? @db.VarChar(191)
+  tipeFile   String? @db.VarChar(50)
+  ukuranFile Int?
+
+  tanggalUnggah DateTime  @default(now())
+  dihapusPada   DateTime?
+
+  detail DetailPenilaian @relation(fields: [detailId], references: [id], onDelete: Cascade)
+
+  @@index([detailId])
+  @@map("foto_detail_penilaian")
+}

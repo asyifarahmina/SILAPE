@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kelola Tim Penilai</title>
+  <link rel="icon" href="/images/sp.png" type="image/sp.png">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SweetAlert2 -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+</head>
+
+<body class="bg-gray-100 antialiased">
+  <!-- Wrapper UTAMA: sama pola adminDashboard -->
+  <div class="flex h-screen overflow-hidden">
+
+    <!-- Sidebar -->
+    <%- include('../partials/sidebarAdmin') %>
+
+      <!-- MAIN CONTENT AREA -->
+      <div class="flex-1 flex flex-col overflow-hidden">
+
+        <!-- Header -->
+        <%- include('../partials/headerAdmin') %>
+
+          <!-- MAIN: yang scroll hanya area ini -->
+          <main class="flex-1 overflow-auto bg-gray-50 flex flex-col">
+
+            <!-- PAGE CONTENT -->
+            <div class="p-4 sm:p-6 lg:p-8 pb-24">
+              <div class="max-w-6xl mx-auto space-y-6">
+
+                <%- include('../partials/judulPenggunaKantor', { halaman: 'pengguna', activePeriode, tombolId: 'btnOpenTambah', tombolLabel: 'Tambah Pengguna' }) %>
+
+                <!-- Filter: langsung berganti saat dipilih -->
+                <form action="/kelola-tim-penilai" method="GET" class="flex items-center gap-3">
+                  <label for="filterRole" class="text-sm font-medium text-gray-700">Tampilkan</label>
+                  <select name="role" id="filterRole" onchange="this.form.submit()"
+                    class="px-4 py-2 bg-white border border-gray-300 rounded-lg shadow-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent">
+                    <option value="TIM_PENILAI" <%= currentRole === 'TIM_PENILAI' ? 'selected' : '' %>>Tim Penilai</option>
+                    <option value="ADMIN" <%= currentRole === 'ADMIN' ? 'selected' : '' %>>Admin</option>
+                  </select>
+                </form>
+
+                <!-- Table Card -->
+                <div class="bg-gray-100/50">
+                  <!-- Header Table Custom (Hidden on mobile) -->
+                  <div
+                    class="hidden md:grid grid-cols-12 gap-4 bg-red-600 text-white font-semibold py-3 px-4 rounded-t-lg text-left">
+                    <div class="col-span-2 text-white">Tim</div>
+                    <div class="col-span-4 text-white"><%= currentRole === 'ADMIN' ? 'Username' : 'Periode' %></div>
+                    <div class="col-span-4 text-white">Daftar Anggota</div>
+                    <div class="col-span-2 text-white text-right">Aksi</div>
+                  </div>
+
+                  <div class="bg-gray-100/50 space-y-4 md:space-y-2 mt-2">
+                    <% if (!users || users.length===0) { %>
+                      <div class="bg-white p-6 text-center text-gray-500 rounded-lg">Belum ada data pengguna.</div>
+                      <% } else { %>
+                        <% users.forEach((u)=> { %>
+                          <div
+                            class="bg-white md:bg-gray-100/50 p-4 md:py-4 md:px-4 rounded-xl md:rounded-none shadow-sm md:shadow-none border border-gray-200 md:border-0 md:border-b md:border-gray-200/50 flex flex-col md:grid md:grid-cols-12 gap-2 md:gap-4 items-start">
+
+                            <!-- Tim -->
+                            <div
+                              class="font-bold text-gray-700 md:col-span-2 md:mt-1 flex justify-between w-full md:w-auto">
+                              <span
+                                class="md:hidden text-xs text-gray-400 uppercase font-bold tracking-wider">Tim</span>
+                              <span>
+                                <%= u.timNama || "-" %>
+                              </span>
+                            </div>
+
+                            <!-- Username -->
+                            <div class="text-gray-600 text-sm md:col-span-4 md:mt-1 truncate w-full md:w-auto">
+                              <div class="md:hidden text-xs text-gray-400 uppercase font-bold tracking-wider mb-1">
+                                <%= u.peran === 'TIMPENILAI' ? 'Periode' : 'Username' %>
+                              </div>
+                              <div class="truncate">
+                                <% if (u.peran === 'TIMPENILAI') { %>
+                                  <span class="<%= u.periode ? '' : 'text-red-600' %>"><%= u.periode ? u.periode.namaPeriode : 'Belum terikat periode' %></span>
+                                <% } else { %>
+                                  <%= u.username %>
+                                <% } %>
+                              </div>
+                            </div>
+
+                            <!-- Anggota (List Ordered) -->
+                            <div class="md:col-span-4 w-full md:w-auto">
+                              <div class="md:hidden text-xs text-gray-400 uppercase font-bold tracking-wider mb-1">
+                                Anggota
+                              </div>
+                              <% if (u.anggota && u.anggota.length> 0) { %>
+                                <ol class="list-decimal list-inside text-sm text-gray-600 space-y-1">
+                                  <% u.anggota.forEach((m)=> { %>
+                                    <li>
+                                      <%= m.nama %>
+                                      <% if (m.username) { %>
+                                        <span class="text-gray-400">(<%= m.username %>)</span>
+                                      <% } else { %>
+                                        <span class="text-red-600 text-xs font-semibold">belum punya akun</span>
+                                      <% } %>
+                                    </li>
+                                    <% }) %>
+                                </ol>
+                                <% } else { %>
+                                  <span class="text-gray-400 text-sm">-</span>
+                                  <% } %>
+                            </div>
+
+                            <!-- Aksi -->
+                            <div
+                              class="flex justify-end gap-2 md:col-span-2 w-full md:w-auto mt-2 md:mt-0 border-t md:border-0 pt-2 md:pt-0">
+                              <!-- Edit Button -->
+                              <button type="button"
+                                class="text-blue-600 hover:text-blue-800 transition-colors btnOpenEdit bg-blue-50 md:bg-transparent p-2 md:p-0 rounded-lg md:rounded-none"
+                                title="Edit Pengguna" data-username="<%= u.username %>" data-nama="<%= u.nama %>"
+                                data-role="<%= u.peran %>" data-timid="<%= u.timKode || '' %>"
+                                data-anggota="<%= JSON.stringify(u.anggota || []) %>">
+                                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                </svg>
+                              </button>
+
+                              <!-- Delete Button (Form) -->
+                              <form action="/pengguna/hapus" method="POST" class="formHapusPengguna">
+                                <input type="hidden" name="username" value="<%= u.username %>">
+                                <button type="submit"
+                                  class="text-red-600 hover:text-red-800 transition-colors bg-red-50 md:bg-transparent p-2 md:p-0 rounded-lg md:rounded-none"
+                                  title="Hapus Pengguna">
+                                  <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                  </svg>
+                                </button>
+                              </form>
+                            </div>
+                          </div>
+                          <% }) %>
+                            <% } %>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+          </main>
+
+          <!-- FOOTER -->
+          <div>
+            <%- include('../partials/footer') %>
+          </div>
+
+      </div>
+  </div>
+
+
+  <!-- ================= MODAL: TAMBAH ================= -->
+  <div id="modalTambah" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-black/40" data-close="modalTambah"></div>
+
+    <!-- Modal Content: Right aligned like design -->
+    <div class="absolute right-0 top-0 h-full w-full max-w-md bg-white shadow-2xl flex flex-col animate-slide-in-right">
+      <div class="bg-white px-6 py-5 flex items-center justify-between border-b border-gray-100 relative">
+        <div>
+          <div class="text-xl font-bold text-black">Tambah Pengguna</div>
+          <div class="text-sm text-gray-500">Buat akun admin atau akun setiap anggota tim</div>
+        </div>
+        <button type="button" class="text-gray-400 hover:text-gray-600 text-2xl font-bold absolute top-4 right-6"
+          data-close="modalTambah">✕</button>
+      </div>
+
+      <form action="/pengguna/tambah" method="POST" class="p-6 space-y-4 overflow-y-auto flex-1" autocomplete="off">
+
+        <!-- Role -->
+        <div>
+          <label class="block text-sm font-bold text-black mb-1">Pilih Role</label>
+          <div class="relative">
+            <select name="peran" id="selectRoleTambah" required
+              class="w-full rounded-xl border-2 border-red-600 bg-white px-4 py-2.5 outline-none appearance-none text-gray-700">
+              <option value="" selected disabled>Pilih Role...</option>
+              <option value="ADMIN">Admin</option>
+              <option value="TIM_PENILAI">Tim Penilai</option>
+            </select>
+            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-gray-700">
+              <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20">
+                <path
+                  d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" />
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tim (Hidden unless TIM_PENILAI) -->
+        <div id="wrapTimTambah" class="hidden">
+          <label class="block text-sm font-bold text-black mb-1">Pilih Tim</label>
+          <div class="relative">
+            <select name="timId"
+              class="w-full rounded-xl border-2 border-red-600 bg-white px-4 py-2.5 outline-none appearance-none text-gray-700">
+              <option value="" selected disabled>Pilih Tim...</option>
+              <% if (timList && timList.length) { %>
+                <% timList.forEach((t)=> { %>
+                  <option value="<%= t.id %>">
+                    <%= t.nama %>
+                  </option>
+                  <% }) %>
+                    <% } %>
+            </select>
+            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-gray-700">
+              <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20">
+                <path
+                  d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" />
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- Akun Admin (tim penilai memakai akun per anggota di bawah) -->
+        <div id="wrapAkunTambah" class="space-y-4">
+        <!-- Username -->
+        <div>
+          <label class="block text-sm font-bold text-black mb-1">Username</label>
+          <input name="username" type="text" required minlength="4" pattern="\S+"
+            title="Minimal 4 karakter, tidak boleh mengandung spasi"
+            class="w-full rounded-xl border-2 border-red-600 px-4 py-2.5 outline-none"
+            placeholder="Min. 4 karakter, tanpa spasi" />
+        </div>
+
+        <!-- Password -->
+        <div>
+          <label class="block text-sm font-bold text-black mb-1">Password</label>
+          <input name="password" type="password" required minlength="6" autocomplete="new-password"
+            title="Minimal 6 karakter" class="w-full rounded-xl border-2 border-red-600 px-4 py-2.5 outline-none"
+            placeholder="Min. 6 karakter" />
+        </div>
+        </div>
+
+        <!-- Wrapper Anggota (Hanya untuk TIM_PENILAI) -->
+        <div id="wrapAnggotaTambah" class="space-y-4">
+          <p class="text-xs text-gray-500">Setiap anggota login dengan username dan password miliknya sendiri.</p>
+          <% for (let i = 1; i <= 5; i++) { %>
+            <fieldset class="border border-gray-200 rounded-xl p-3 space-y-2">
+              <legend class="px-1 text-sm font-bold text-black">Anggota <%= i %><%= i === 1 ? ' (Ketua)' : '' %></legend>
+              <input name="anggota<%= i %>" placeholder="Nama" aria-label="Nama anggota <%= i %>" <%= i === 1 ? 'required' : '' %>
+                class="w-full rounded-xl border-2 border-red-600 px-4 py-2.5 outline-none text-gray-700 placeholder-gray-400" />
+              <input name="username<%= i %>" placeholder="Username (min. 4 karakter, tanpa spasi)" aria-label="Username anggota <%= i %>" minlength="4" pattern="\S+" autocomplete="off"
+                class="w-full rounded-xl border-2 border-red-600 px-4 py-2.5 outline-none text-gray-700 placeholder-gray-400" />
+              <input name="password<%= i %>" type="password" placeholder="Password (min. 6 karakter)" aria-label="Password anggota <%= i %>" minlength="6" autocomplete="new-password"
+                class="w-full rounded-xl border-2 border-red-600 px-4 py-2.5 outline-none text-gray-700 placeholder-gray-400" />
+            </fieldset>
+          <% } %>
+        </div>
+
+        <!-- Buttons -->
+        <div class="pt-4 flex items-center justify-end gap-3 mt-auto">
+          <button type="button" data-close="modalTambah"
+            class="px-8 py-2.5 rounded-xl bg-gray-300 text-gray-800 font-bold hover:bg-gray-400 shadow-sm text-sm">
+            Batal
+          </button>
+
+          <button type="submit"
+            class="px-8 py-2.5 rounded-xl bg-red-600 text-white font-bold hover:bg-red-700 shadow-lg shadow-red-700/30 text-sm">
+            Tambah
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: EDIT ================= -->
+  <div id="modalEdit" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-black/40" data-close="modalEdit"></div>
+
+    <div class="absolute right-0 top-0 h-full w-full max-w-md bg-white shadow-2xl flex flex-col">
+      <div class="bg-white px-6 py-5 flex items-center justify-between border-b border-gray-100 relative">
+        <div>
+          <div class="text-xl font-bold text-black">Edit Pengguna</div>
+          <div class="text-sm text-gray-500">Edit Akun & Anggota</div>
+        </div>
+        <button type="button" class="text-gray-400 hover:text-gray-600 text-2xl font-bold absolute top-4 right-6"
+          data-close="modalEdit">✕</button>
+      </div>
+
+      <form action="/pengguna/edit" method="POST" class="p-6 space-y-4 overflow-y-auto flex-1" autocomplete="off">
+        <input type="hidden" name="username" id="editUsernameHidden" />
+
+        <!-- Role (Disabled for edit) -->
+        <div>
+          <label class="block text-sm font-bold text-black mb-1">Role</label>
+          <input id="editRoleDisplay" value="TIM_PENILAI" disabled
+            class="w-full rounded-xl border-2 border-gray-300 bg-gray-100 px-4 py-2.5 outline-none text-gray-500" />
+        </div>
+
+        <!-- Tim -->
+        <div id="wrapTimEdit">
+          <label class="block text-sm font-bold text-black mb-1">Pilih Tim</label>
+          <div class="relative">
+            <select name="timId" id="editTimId"
+              class="w-full rounded-xl border-2 border-red-600 bg-white px-4 py-2.5 outline-none appearance-none text-gray-700">
+              <option value="">-</option>
+              <% if (timList && timList.length) { %>
+                <% timList.forEach((t)=> { %>
+                  <option value="<%= t.id %>">
+                    <%= t.nama %>
+                  </option>
+                  <% }) %>
+                    <% } %>
+            </select>
+            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-gray-700">
+              <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20">
+                <path
+                  d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" />
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <div id="wrapAkunEdit" class="space-y-4">
+        <!-- Username (Readonly) -->
+        <div>
+          <label class="block text-sm font-bold text-black mb-1">Username</label>
+          <input id="editUsernameShow" type="text" readonly
+            class="w-full rounded-xl border-2 border-red-600 bg-gray-50 px-4 py-2.5 outline-none" />
+        </div>
+
+        <!-- Password -->
+        <div>
+          <label class="block text-sm font-bold text-black mb-1">Password</label>
+          <input name="password" id="editPassword" type="password" autocomplete="new-password"
+            class="w-full rounded-xl border-2 border-red-600 px-4 py-2.5 outline-none"
+            placeholder="Kosongkan jika tidak ubah..." />
+        </div>
+        </div>
+
+        <!-- Edit Anggota Wrapper -->
+        <div id="wrapAnggotaEdit" class="space-y-4">
+          <p class="text-xs text-gray-500">Setiap anggota login dengan username dan password miliknya sendiri.</p>
+          <% for (let i = 1; i <= 5; i++) { %>
+            <fieldset class="border border-gray-200 rounded-xl p-3 space-y-2">
+              <legend class="px-1 text-sm font-bold text-black">Anggota <%= i %><%= i === 1 ? ' (Ketua)' : '' %></legend>
+              <input name="anggota<%= i %>" id="editAnggota<%= i %>" placeholder="Nama" aria-label="Nama anggota <%= i %>" <%= i === 1 ? 'required' : '' %>
+                class="w-full rounded-xl border-2 border-red-600 px-4 py-2.5 outline-none text-gray-700 placeholder-gray-400" />
+              <input name="username<%= i %>" id="editUsername<%= i %>" placeholder="Username (min. 4 karakter, tanpa spasi)" aria-label="Username anggota <%= i %>" minlength="4" pattern="\S+" autocomplete="off"
+                class="w-full rounded-xl border-2 border-red-600 px-4 py-2.5 outline-none text-gray-700 placeholder-gray-400" />
+              <input name="password<%= i %>" id="editPassword<%= i %>" type="password" placeholder="Password (min. 6 karakter)" aria-label="Password anggota <%= i %>" minlength="6" autocomplete="new-password"
+                class="w-full rounded-xl border-2 border-red-600 px-4 py-2.5 outline-none text-gray-700 placeholder-gray-400" />
+            </fieldset>
+          <% } %>
+        </div>
+
+        <!-- Hapus Button -->
+        <div class="mt-4 flex justify-between items-center pt-4 border-t border-gray-100">
+          <button type="button" id="btnHapusDariModal" class="text-red-500 font-bold hover:underline text-sm">
+            Hapus Pengguna Ini
+          </button>
+
+          <div class="flex gap-3">
+            <button type="button" data-close="modalEdit"
+              class="px-6 py-2.5 rounded-xl bg-gray-300 text-gray-800 font-bold hover:bg-gray-400 shadow-sm text-sm">
+              Batal
+            </button>
+            <button type="submit"
+              class="px-6 py-2.5 rounded-xl bg-red-600 text-white font-bold hover:bg-red-700 shadow-lg shadow-red-700/30 text-sm">
+              Simpan
+            </button>
+          </div>
+        </div>
+
+      </form>
+      <!-- Form Hapus Separate -->
+      <form id="formHapus" action="/pengguna/hapus" method="POST" class="hidden">
+        <input type="hidden" name="username" id="editUsernameHiddenHapus" />
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/kelola-tim-penilai.js"></script>
+</body>
+
+</html>
